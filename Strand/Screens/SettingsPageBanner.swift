@@ -1,0 +1,19 @@
+import SwiftUI
+import StrandDesign
+
+/// The new design's head of a Settings page: the page's symbol as a picture in its own colour beside what
+/// the page is for, so a page of switches opens on something to look at rather than on the first toggle.
+struct SettingsPageBanner: View {
+    let page: SettingsPage
+
+    var body: some View {
+        // LOCAL PATCH: the Health look (DESIGN.md) has no illustrated banner. A settings page opens
+        // with one plain line saying what is on it.
+        Text(page.subtitle)
+            .font(StrandFont.subhead)
+            .foregroundStyle(StrandPalette.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+    }
+}

@@ -1,0 +1,171 @@
+# ── macOS / Finder ──────────────────────────────────────────────
+.DS_Store
+.AppleDouble
+.localized
+Icon?
+
+# ── Swift / Xcode ───────────────────────────────────────────────
+# Xcode project is generated from project.yml by XcodeGen, do not commit it.
+*.xcodeproj/
+*.xcworkspace/
+!*.xcworkspace/contents.xcworkspacedata
+# …EXCEPT the xcodeproj's SPM lockfile. The shipped app builds from this Package.resolved,
+# so it MUST be tracked, otherwise a clean checkout resolves a floating, uncommitted lockfile
+# that could drift to a newer (potentially compromised) upstream release. Supply-chain pin.
+# Git won't descend into an excluded directory, so re-include each ancestor on the path, then
+# re-exclude its contents with a wildcard so ONLY Package.resolved gets tracked (not the
+# generated project.pbxproj / contents.xcworkspacedata / xcuserdata cruft).
+!Strand.xcodeproj/
+Strand.xcodeproj/*
+!Strand.xcodeproj/project.xcworkspace/
+Strand.xcodeproj/project.xcworkspace/*
+!Strand.xcodeproj/project.xcworkspace/xcshareddata/
+Strand.xcodeproj/project.xcworkspace/xcshareddata/*
+!Strand.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+Strand.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/*
+!Strand.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+build/
+DerivedData/
+BuildCheck/
+.build/
+Packages/*/.build/
+Tools/*/.build/
+*.swiftpm
+.swiftpm/
+xcuserdata/
+*.xcuserstate
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+timeline.xctimeline
+playground.xcworkspace
+# SwiftPM resolved file is fine to commit; uncomment to ignore:
+# Package.resolved
+
+# ── App bundles / build output ──────────────────────────────────
+*.app/
+NOOP.app/
+
+# ── Android (Gradle / Studio) ───────────────────────────────────
+android/.gradle/
+android/build/
+android/app/build/
+android/captures/
+android/local.properties
+android/.idea/
+android/*.iml
+android/app/release/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# ── IDE / editor ────────────────────────────────────────────────
+.idea/
+.vscode/
+*.iml
+
+# ── Claude Code session state (local, ephemeral, never commit) ──
+# Tracked here (not .git/info/exclude) so the ignore behaves the same for every
+# account/clone. See CLAUDE.md § Documentation & session workflow.
+.claude/worktrees/
+.claude/handoff/
+
+# ── Misc / secrets (never commit) ───────────────────────────────
+*.log
+# EXCEPT the holdout access log, whose entire purpose is to be committed: it records every reading of
+# MemoryBench's frozen evaluation half, so the repository shows how often that set has been consulted and
+# under which configuration. Ignored, it would enforce nothing, a frozen set is only frozen if looking at
+# it leaves a trace others can see.
+!Tools/MemoryBench/Corpus/holdout-access.log
+.env
+# Deployment credentials (PAT / signing / endpoints), never commit. `.env` above
+# won't match `deploy.env`, so list it (and any `deploy.env.<stage>`) explicitly.
+deploy.env
+deploy.env.*
+secrets.*
+android/local.properties
+android/keystore.properties
+android/noop-release.jks
+
+# ── Personal data, NEVER publish (real strap/Apple Health exports) ──
+Fixtures/
+# One narrow exception, and the reason it is safe: MemoryBench's golden fixture holds no export at all -
+# fifteen hand-written strings (a German sentence, a Chinese clause, an ISO date) whose only purpose is to
+# pin the tokeniser and chunker. It has to be committed, because it is the ONLY thing tying the app's
+# implementation to the benchmark's transcription of it; uncommitted, both test suites fail in CI for
+# whoever does not happen to have the file locally. Git cannot re-include a file inside an excluded
+# directory, so the directory is un-ignored first and the single file named after it, everything else
+# under it stays out.
+!Tools/MemoryBench/Fixtures/
+!Tools/MemoryBench/Fixtures/tokeniser-golden.json
+# A second narrow exception (Android plan E-5): two .noopbak files holding only the synthetic demo history
+# (`CoreDemo`), no export of anyone's data, checked against the private patterns before they were added. They
+# prove a backup from one platform restores on the other; every other file in that folder stays out. The two
+# files are re-included after the `*.noopbak` rule below, since the last matching rule wins.
+!Packages/NoopCoreJNI/Tests/NoopCoreTests/Fixtures/
+Packages/NoopCoreJNI/Tests/NoopCoreTests/Fixtures/*
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+export.xml
+export.zip
+*whoop_export*.zip
+*apple_health*.zip
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Local release artifacts (zips/ipas built for upload; never tracked)
+dist/
+err.txt
+
+# Local Nomic/llama.cpp runtime artifacts. The bootstrap script downloads pinned, checksum-verified
+# copies before xcodegen runs; the final iOS app bundles them, but Git does not carry ~550 MB binaries.
+Vendor/Nomic/*.zip
+Vendor/Nomic/*.download
+Vendor/Nomic/*.xcframework/
+Vendor/Nomic/Resources/*.gguf
+
+# Oura OAuth app credentials (BYO; never committed)
+Strand/Oura/OuraSecrets.xcconfig
+
+# Personal bundle id prefix (BYO; never committed)
+Config/BundleIdSecrets.xcconfig
+
+# (#979) The linux-capture workbench moved from `tools/` to `Tools/` when the two case-colliding
+# trees were merged. On a case-SENSITIVE filesystem any capture a contributor already had stays
+# behind at the old path, where that tool's own .gitignore no longer reaches it, and those files
+# carry HR and timeline, while the .db carries the strap serial, session token and MAC.
+#
+# These are DATA patterns only, never the bare directory. Git folds case in .gitignore when
+# core.ignorecase is on (which it is on macOS), so `tools/linux-capture/` would also match the REAL
+# `Tools/linux-capture/` and silently ignore every new file added there, a new test suite would
+# vanish, which is the exact failure this whole normalisation exists to prevent. Every pattern below
+# is one that Tools/linux-capture/.gitignore already applies, so folding onto the real tree is a
+# no-op there while the orphaned old path stays covered here.
+tools/linux-capture/*.json
+tools/linux-capture/*.db
+tools/linux-capture/*.db-wal
+tools/linux-capture/*.db-shm
+tools/linux-capture/captures/
+
+# App backups written by the Backup screen. A .noopbak is user data, it carries the strap serial
+# alongside the full recovery/sleep/workout timeline, and the app writes it wherever the user
+# points the picker, which is sometimes the repo root. Hundreds of megabytes of it would be
+# unremovable from history after one `git add -A`.
+*.noopbak
+# The E-5 demo fixtures (see the Fixtures exception above).
+!Packages/NoopCoreJNI/Tests/NoopCoreTests/Fixtures/android-v1.noopbak
+!Packages/NoopCoreJNI/Tests/NoopCoreTests/Fixtures/apple-v1.noopbak
+
+# Android emulator smoke screenshots (Tools/android-smoke.sh)
+artifacts/android/
+
+# Local notes, never tracked
+/local/
+/CLAUDE.local.md
+/DESIGN.md
