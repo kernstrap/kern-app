@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Your strap, your phone, nothing else.</b><br>
-  A free, offline companion app for 4.0, 5.0 and MG straps on iPhone and Apple Watch.
+  A free, offline companion app for 4.0, 5.0 and MG straps on iPhone.
 </p>
 
 <p align="center">
@@ -47,7 +47,8 @@ needs and nothing it reports back. Turn on airplane mode and it keeps working.
 | **Energy and steps** | Calories burned and steps counted from the strap, with Apple Health as an optional second source. |
 | **Noticed** | One running list of everything Kern spotted: a high resting heart rate, a short night, a new personal best. |
 | **Progress** | Weekly and monthly reports, goals and long-term trends. |
-| **Apple Watch** | A watch app and complications for today's scores. |
+| **Widgets** | Home and Lock Screen widgets for today's scores, sleep, heart and steps (in the full IPA). |
+| **Apple Watch** | A watch app with today's scores, live heart rate and workouts, plus complications (in the full IPA). Not yet tested on a real watch. |
 
 <p align="center">
   <img src="docs/images/noticed.jpg" width="200" alt="Noticed">
