@@ -62,6 +62,8 @@ needs and nothing it reports back. Turn on airplane mode and it keeps working.
 - Optional extras (Apple Health, an on-device assistant, syncing to a server you run yourself)
   are off until you turn them on. Data synced to your own server is sealed on the phone
   (AES-256-GCM) before it leaves; the server cannot read it.
+- The one thing that goes out by default is the weather on Home: it asks Open-Meteo for your
+  place rounded to about a kilometre. No other request leaves the phone unless you turn it on.
 - The app never updates your strap's firmware and sends only reversible commands.
 
 ## Install
