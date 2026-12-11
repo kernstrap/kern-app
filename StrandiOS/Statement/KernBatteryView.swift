@@ -99,8 +99,9 @@ struct KernBatteryView: View {
             StatementCard {
                 KernEyebrow(text: "Phone battery saving", icon: "leaf.fill", tint: Statement.good).padding(.bottom, 4)
                 saver("Low-power sync", $lowPowerSync,
-                      "In the background Kern syncs every 15 minutes or so instead of at every strap event. Opening Kern "
-                      + "syncs at once, so Home shows \"Low-power sync\" with the last sync time for a few seconds.")
+                      "In the background Kern syncs on a fixed interval instead of at every strap event, and works out "
+                      + "today's scores after each sync. Opening Kern or tapping Sync now syncs at once.")
+                if lowPowerSync { KernLowPowerIntervalPicker().padding(.bottom, 6) }   // LOCAL PATCH (Kern 1.1.11)
                 StatementRule()
                 saver("Quiet Apple Health observers", $quietObservers,
                       "Apple Health no longer wakes Kern for the data Kern itself just wrote there.")
@@ -351,5 +352,27 @@ struct KernStoredBatteryLoader: View {
                 }
             }
             #endif
+    }
+}
+
+/// LOCAL PATCH (Kern 1.1.11): how often Low-power sync syncs, 15, 30 or 60 minutes (`LowPowerSyncPrefs`). Shown
+/// under the switch on Battery and in Strap experiments; one stored key, so the two cannot disagree.
+struct KernLowPowerIntervalPicker: View {
+    @AppStorage(LowPowerSyncPrefs.intervalKey) private var minutes = LowPowerSyncPrefs.defaultIntervalMinutes
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Picker("Sync every", selection: $minutes) {
+                ForEach(LowPowerSyncPrefs.intervalChoices, id: \.self) { choice in
+                    Text(choice == 60 ? String(localized: "1 hour") : String(format: String(localized: "%lld min"), choice))
+                        .tag(choice)
+                }
+            }
+            .pickerStyle(.segmented)
+            Text(String(format: String(localized: "Home can be up to %@ behind until you open Kern."),
+                        minutes == 60 ? String(localized: "an hour") : String(format: String(localized: "%lld minutes"), minutes)))
+                .font(.kern(.footnote)).foregroundStyle(Statement.dim)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }

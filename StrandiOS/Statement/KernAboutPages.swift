@@ -271,6 +271,14 @@ enum KernReleaseNotes {
 
     static let releases: [Release] = [
         // LOCAL PATCH (Kern 1.1.4): 1.1.3 and 1.1.4 were missing here.
+        Release(version: "1.1.11", date: "December 2026", items: [
+            String(localized: "Low-power sync has a choice of interval: every 15 minutes, 30 minutes or an hour, under Settings › Battery. 30 minutes is the default, and today's scores are worked out in the background at the same pace. Opening Kern still syncs at once."),
+            String(localized: "Recalculate all history, under Settings › Scores and calculations › Repair scores, works out every day again from the raw data."),
+        ]),
+        Release(version: "1.1.10", date: "December 2026", items: [
+            String(localized: "When the strap drops and the first reconnect fails, Kern no longer stays disconnected until you open it again."),
+            String(localized: "No \"strain target reached\" notification on a rest day, when the target is close to zero."),
+        ]),
         Release(version: "1.1.9", date: "December 2026", items: [
             String(localized: "Sleep stages from a model trained on sleep lab recordings. Tested on 122 people it never saw, it matched the lab more closely than Kern's own staging and no longer puts deep sleep in the first minutes of the night. Your past nights are staged again once; bed and wake times you corrected stay as they are. Kern's own staging is still there under Settings › Scores and calculations › Calculations."),
             String(localized: "Syncing at night with Low-power sync on: a strap that reconnects after 15 minutes or more now syncs, where before nothing synced until you opened Kern. When the strap sends nothing, Kern reconnects once and asks again, and Home says \"Strap not answering\" instead of \"Syncing\"."),

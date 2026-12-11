@@ -112,7 +112,8 @@ enum BackfillPolicy {
     static func quietDeferReason(trigger: BackfillTrigger, minuteOfDay: Int,
                                  startMin: Int, endMin: Int, powerSavingActive: Bool,
                                  allDayTrickle: Bool = false,
-                                 sinceLastOffload: TimeInterval? = nil) -> QuietDeferReason? {
+                                 sinceLastOffload: TimeInterval? = nil,
+                                 trickleTickSeconds: TimeInterval = periodicFloorSeconds) -> QuietDeferReason? {
         guard trigger == .strap || trigger == .connect || trigger == .autoContinue else { return nil }
         // LOCAL PATCH (Kern 1.1.9): the trickle's 15-minute tick rides whichever wake arrives. The `.periodic`
         // timer only fires while the app is awake, and iOS suspends it between strap reconnects, so a whole
@@ -120,7 +121,10 @@ enum BackfillPolicy {
         // strap event or reconnect that comes 15 minutes or more after the last offload is that tick and
         // runs; `.autoContinue` keeps deferring, so the backlog still drains one pass per tick.
         // `sinceLastOffload == nil` (the caller did not say) keeps the old behaviour.
-        if trigger != .autoContinue, let since = sinceLastOffload, since >= periodicFloorSeconds { return nil }
+        // LOCAL PATCH (Kern 1.1.11): with the all-day switch on, the tick is the user's chosen interval
+        // (`trickleTickSeconds`); the overnight window alone keeps the 15-minute floor.
+        let tick = allDayTrickle ? trickleTickSeconds : periodicFloorSeconds
+        if trigger != .autoContinue, let since = sinceLastOffload, since >= tick { return nil }
         if allDayTrickle {
             return ContinuousHrvSchedule.windowContains(minuteOfDay, startMin: startMin, endMin: endMin)
                 ? .quietHours : .lowPowerSync
@@ -133,9 +137,11 @@ enum BackfillPolicy {
     static func deferForQuietHours(trigger: BackfillTrigger, minuteOfDay: Int,
                                    startMin: Int, endMin: Int, powerSavingActive: Bool,
                                    allDayTrickle: Bool = false,
-                                   sinceLastOffload: TimeInterval? = nil) -> Bool {
+                                   sinceLastOffload: TimeInterval? = nil,
+                                   trickleTickSeconds: TimeInterval = periodicFloorSeconds) -> Bool {
         quietDeferReason(trigger: trigger, minuteOfDay: minuteOfDay, startMin: startMin,
                          endMin: endMin, powerSavingActive: powerSavingActive,
-                         allDayTrickle: allDayTrickle, sinceLastOffload: sinceLastOffload) != nil
+                         allDayTrickle: allDayTrickle, sinceLastOffload: sinceLastOffload,
+                         trickleTickSeconds: trickleTickSeconds) != nil
     }
 }

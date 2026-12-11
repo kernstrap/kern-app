@@ -289,7 +289,34 @@ final class BackfillPolicyTests: XCTestCase {
 
     /// LOCAL PATCH 280: the export header names the low-power switch state.
     func testLowPowerSyncHeaderLine() {
-        XCTAssertEqual(LowPowerSyncPrefs.summaryLine(enabled: true), "Low-power sync: on (at export)")
+        XCTAssertEqual(LowPowerSyncPrefs.summaryLine(enabled: true, minutes: 30), "Low-power sync: on, every 30 min (at export)")   // LOCAL PATCH (Kern 1.1.11)
         XCTAssertEqual(LowPowerSyncPrefs.summaryLine(enabled: false), "Low-power sync: off (at export)")
+    }
+
+    /// LOCAL PATCH (Kern 1.1.11): the Low-power sync interval is the user's choice (15, 30 or 60 min, default 30),
+    /// and a strap wake only becomes the trickle's tick once that much time has passed.
+    func testLowPowerIntervalChoiceSetsTheTick() {
+        XCTAssertEqual(LowPowerSyncPrefs.intervalMinutes(stored: nil), 30)
+        XCTAssertEqual(LowPowerSyncPrefs.intervalMinutes(stored: 15), 15)
+        XCTAssertEqual(LowPowerSyncPrefs.intervalMinutes(stored: 60), 60)
+        XCTAssertEqual(LowPowerSyncPrefs.intervalMinutes(stored: 7), 30)
+        func reason(_ since: TimeInterval, tick: TimeInterval, allDay: Bool = true) -> BackfillPolicy.QuietDeferReason? {
+            BackfillPolicy.quietDeferReason(trigger: .strap, minuteOfDay: 12 * 60, startMin: 22 * 60, endMin: 7 * 60,
+                                            powerSavingActive: false, allDayTrickle: allDay,
+                                            sinceLastOffload: since, trickleTickSeconds: tick)
+        }
+        XCTAssertEqual(reason(20 * 60, tick: 30 * 60), .lowPowerSync)   // 20 min in, 30-min choice: wait
+        XCTAssertNil(reason(31 * 60, tick: 30 * 60))                    // past it: this wake is the tick
+        XCTAssertNil(reason(16 * 60, tick: 15 * 60))
+        XCTAssertEqual(reason(45 * 60, tick: 60 * 60), .lowPowerSync)
+        // Overnight with the switch off, the quiet window keeps its 15-minute tick whatever is chosen.
+        XCTAssertNil(BackfillPolicy.quietDeferReason(trigger: .strap, minuteOfDay: 2 * 60, startMin: 22 * 60, endMin: 7 * 60,
+                                                     powerSavingActive: false, allDayTrickle: false,
+                                                     sinceLastOffload: 16 * 60, trickleTickSeconds: 60 * 60))
+        // The periodic floor follows the chosen interval when it is passed as the automatic floor.
+        XCTAssertFalse(BackfillPolicy.shouldRun(trigger: .periodic, now: 1_000 + 20 * 60, lastBackfillAt: 1_000,
+                                                automaticFloorSeconds: 30 * 60))
+        XCTAssertTrue(BackfillPolicy.shouldRun(trigger: .periodic, now: 1_000 + 30 * 60, lastBackfillAt: 1_000,
+                                               automaticFloorSeconds: 30 * 60))
     }
 }

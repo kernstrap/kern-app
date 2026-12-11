@@ -27,20 +27,26 @@ enum StrainTargetNotifier {
         /// and `target` must be on the SAME axis (the 0-21 coupled axis, per the call site). A nil
         /// `target` means recovery is unknown (calibrating / unscored) ⇒ no target ⇒ never fires
         /// (never guess a target).
+        /// LOCAL PATCH (Kern 1.1.10): below this (0-21 axis) the day is a rest day and nothing is announced.
+        static let minimumTarget: Double = 6
+
         static func shouldNotify(enabled: Bool,
                                  dayStrain: Double?,
                                  target: Double?,
                                  lastNotifiedDay: String?,
                                  today: String) -> Bool {
             guard enabled, let dayStrain, let target else { return false }
+            // LOCAL PATCH (Kern 1.1.10): a rest-day target is not something to reach. On a low-recovery morning
+            // the target's low end can be 1, which an ordinary morning "hits".
+            guard target >= minimumTarget else { return false }
             return dayStrain >= target && lastNotifiedDay != today
         }
 
         /// Title + body for the nudge. `target` is the optimal-band low on the 0-21 coupled axis.
         /// NOOP's OWN wording: the feature is reimplemented behaviour, not copied copy.
         static func copy(target: Int) -> (title: String, body: String) {
-            (String(localized: "Optimal strain reached"),
-             String(localized: "You've hit today's optimal strain target of \(target). Nice work: your recovery earned it."))
+            (String(localized: "Strain target reached"),
+             String(localized: "You've reached today's strain target of \(target)."))   // LOCAL PATCH (Kern 1.1.10): no praise for recovery
         }
     }
 

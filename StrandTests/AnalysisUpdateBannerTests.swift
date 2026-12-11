@@ -9,6 +9,7 @@ final class AnalysisUpdateBannerTests: XCTestCase {
         XCTAssertEqual(AnalysisUpdateBanner.kind(of: .migrating(from: 20, to: 26)), .running)
         // The manual 21-day recalculation shows its progress in Settings, where it was started.
         XCTAssertEqual(AnalysisUpdateBanner.kind(of: .manualRecent), .quiet)
+        XCTAssertEqual(AnalysisUpdateBanner.kind(of: .manualAll), .quiet)   // LOCAL PATCH (Kern 1.1.11)
         // A launch check, a refresh of today's activity and idle are routine, not a migration.
         XCTAssertEqual(AnalysisUpdateBanner.kind(of: .checking), .quiet)
         XCTAssertEqual(AnalysisUpdateBanner.kind(of: .refreshingToday), .quiet)

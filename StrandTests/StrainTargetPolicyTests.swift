@@ -45,9 +45,19 @@ final class StrainTargetPolicyTests: XCTestCase {
     func testCopyUsesNoopWordingAndTheTarget() {
         let copy = Policy.copy(target: 14)
         // NOOP's own copy: must NOT reproduce WHOOP's decompiled strings.
-        XCTAssertTrue(copy.title.contains("Optimal strain"))
+        XCTAssertTrue(copy.title.contains("Strain target reached"))   // LOCAL PATCH (Kern 1.1.10)
         XCTAssertFalse(copy.title.contains("Target Strain Reached"))
         XCTAssertTrue(copy.body.contains("14"))
         XCTAssertFalse(copy.body.contains("for this activity"))
+    }
+
+    /// LOCAL PATCH (Kern 1.1.10): a rest-day target (low end under 6) is never announced, whatever the day strain.
+    func testRestDayTargetNeverNotifies() {
+        XCTAssertFalse(Policy.shouldNotify(
+            enabled: true, dayStrain: 4.5, target: 1.0, lastNotifiedDay: nil, today: "2026-12-11"))
+        XCTAssertFalse(Policy.shouldNotify(
+            enabled: true, dayStrain: 9.0, target: 5.0, lastNotifiedDay: nil, today: "2026-12-11"))
+        XCTAssertTrue(Policy.shouldNotify(
+            enabled: true, dayStrain: 9.0, target: 6.0, lastNotifiedDay: nil, today: "2026-12-11"))
     }
 }

@@ -1332,6 +1332,17 @@ public final class BLEManager: NSObject, ObservableObject {
     nonisolated static let standingConnectFastFailureS: TimeInterval = 2
     /// When the current standing connect was issued, nil when none is outstanding.
     private var standingConnectAt: Date?
+    /// LOCAL PATCH (Kern 1.1.10): the pending instant-failure wait (bumped when it fires or is handed off) and,
+    /// on iOS, the background task that keeps the app alive for it.
+    private var reconnectWaitID = 0
+    #if os(iOS)
+    private var reconnectWaitTask: UIBackgroundTaskIdentifier = .invalid
+    #endif
+    private func endReconnectWaitTask() {
+        #if os(iOS)
+        if reconnectWaitTask != .invalid { UIApplication.shared.endBackgroundTask(reconnectWaitTask); reconnectWaitTask = .invalid }
+        #endif
+    }
 
     /// What to do after an involuntary drop or a failed connect. Pure so the policy is unit-testable with no
     /// CoreBluetooth (`BLEManagerReconnectPolicyTests`). Twin of `OuraLiveSource.ReconnectStep`.
@@ -1367,8 +1378,33 @@ public final class BLEManager: NSObject, ObservableObject {
             // happens with the app awake. Break it with a timer, safe precisely because the app is awake.
             log("Standing connect failed instantly: re-issuing in \(Int(wait))s (attempt \(failedConnectAttempts))")
             standingConnectAt = nil
+            // LOCAL PATCH (Kern 1.1.10): "awake" is not guaranteed for the wait. A phone whose 5.0 link dropped
+            // and whose first reconnect failed at once (encryption timeout) was suspended inside the 28 s, the
+            // timer never fired, and nothing reconnected for over two hours until the app was opened. A
+            // background-task assertion keeps the process alive for the wait; if iOS ends it early, the
+            // expiration hands the connect to CoreBluetooth at once, so suspension never finds nothing outstanding.
+            reconnectWaitID &+= 1
+            let id = reconnectWaitID
+            #if os(iOS)
+            endReconnectWaitTask()
+            reconnectWaitTask = UIApplication.shared.beginBackgroundTask(withName: "kern-reconnect") { [weak self] in
+                // Called on the main thread; the task must end before this returns, so no hop through a Task.
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if self.reconnectWaitID == id, !self.intentionalDisconnect, !self.autoReconnectPausedForBondLoop {
+                        self.reconnectWaitID &+= 1
+                        self.log("Standing connect: the app is being suspended inside the wait; handing the connect to the system now")
+                        self.issueStandingConnect()
+                    }
+                    self.endReconnectWaitTask()
+                }
+            }
+            #endif
             DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
-                guard let self, !self.intentionalDisconnect, !self.autoReconnectPausedForBondLoop else { return }
+                guard let self else { return }
+                defer { self.endReconnectWaitTask() }
+                guard self.reconnectWaitID == id, !self.intentionalDisconnect, !self.autoReconnectPausedForBondLoop else { return }
+                self.reconnectWaitID &+= 1
                 self.issueStandingConnect()
             }
         }
@@ -3516,7 +3552,7 @@ public final class BLEManager: NSObject, ObservableObject {
                 if !quietAutoContinueLogged {
                     quietAutoContinueLogged = true
                     log(reason == .lowPowerSync
-                        ? "Backfill: auto-continue re-kick deferred: low-power sync is on: the 15-min periodic floor drains the backlog at its cadence all day; the full-speed chain resumes when the switch is off or the app is opened."
+                        ? "Backfill: auto-continue re-kick deferred: low-power sync is on: the backlog drains one sync every \(LowPowerSyncPrefs.intervalMinutes) min all day; the full-speed chain resumes when the switch is off or the app is opened."
                         : "Backfill: auto-continue re-kick deferred: quiet hours: the 15-min periodic floor drains the backlog overnight; the full-speed chain resumes when the window ends.")
                 }
                 return
@@ -5877,7 +5913,9 @@ public final class BLEManager: NSObject, ObservableObject {
                                                allDayTrickle: LowPowerSyncPrefs.isEnabled,
                                                // LOCAL PATCH (Kern 1.1.9): a wake 15+ min after the last offload is the trickle's tick.
                                                sinceLastOffload: (UserDefaults.standard.object(forKey: BLEManager.backfillLastAtKey) as? Double)
-                                                   .map { Date().timeIntervalSince1970 - $0 } ?? .infinity)
+                                                   .map { Date().timeIntervalSince1970 - $0 } ?? .infinity,
+                                               // LOCAL PATCH (Kern 1.1.11): the chosen Low-power sync interval.
+                                               trickleTickSeconds: LowPowerSyncPrefs.intervalSeconds)
     }
 
     /// The single gated entry point for every historical-offload kick. Applies the connection/state
@@ -5944,7 +5982,7 @@ public final class BLEManager: NSObject, ObservableObject {
             if !quietDeferralLogged {
                 quietDeferralLogged = true
                 log(reason == .lowPowerSync
-                    ? "Backfill: \(trigger) deferred: low-power sync is on: the trickle runs on the 15-min periodic floor all day; full sync when the app is opened or Sync now is tapped."
+                    ? "Backfill: \(trigger) deferred: low-power sync is on: syncing every \(LowPowerSyncPrefs.intervalMinutes) min all day; full sync when the app is opened or Sync now is tapped."   // LOCAL PATCH (Kern 1.1.11)
                     : "Backfill: \(trigger) deferred: quiet hours: overnight trickle runs on the 15-min periodic floor; full sync when the app is opened.")
             }
             return
@@ -5954,7 +5992,9 @@ public final class BLEManager: NSObject, ObservableObject {
         // keeps the line once-per-streak even though patch 275 defers outside the window too.
         quietDeferralLogged = false
         quietAutoContinueLogged = false
-        let automaticFloor = powerSavingActive ? TimeInterval(nextBackfillInterval()) : 0
+        // LOCAL PATCH (Kern 1.1.11): with Low-power sync on, the periodic timer keeps the chosen interval too.
+        let automaticFloor = max(powerSavingActive ? TimeInterval(nextBackfillInterval()) : 0,
+                                 LowPowerSyncPrefs.isEnabled ? LowPowerSyncPrefs.intervalSeconds : 0)
         guard BackfillPolicy.shouldRun(trigger: trigger, now: now, lastBackfillAt: last,
                                        // #battery: back off on EITHER a console-only streak (clock-lost) OR a
                                        // plain empty-offload streak incl. idle-timeout stalls: the latter is
@@ -5967,6 +6007,8 @@ public final class BLEManager: NSObject, ObservableObject {
         }
         if beginBackfill() {
             UserDefaults.standard.set(now, forKey: BLEManager.backfillLastAtKey)
+            // LOCAL PATCH (Kern 1.1.11): name what started every sync, so a stray one can be traced.
+            log("Backfill: sync started by \(trigger) (last \(last.map { "\(Int(now - $0))s ago" } ?? "never"))")
         }
     }
 

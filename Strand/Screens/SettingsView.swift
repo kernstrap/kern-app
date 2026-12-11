@@ -4256,7 +4256,7 @@ private struct AnalysisMaintenanceSettingsCard: View {
 
     private var busy: Bool {
         switch engine.analysisMaintenancePhase {
-        case .checking, .migrating, .manualRecent, .refreshingToday: return true
+        case .checking, .migrating, .manualRecent, .manualAll, .refreshingToday: return true   // LOCAL PATCH (Kern 1.1.11): manualAll
         default: return engine.computing
         }
     }
@@ -4273,6 +4273,7 @@ private struct AnalysisMaintenanceSettingsCard: View {
         case .checking: return String(localized: "Checking recent insights…")
         case .migrating: return String(localized: "Updating calculations…")
         case .manualRecent: return String(localized: "Recalculating the last 21 days…")
+        case .manualAll: return String(localized: "Recalculating all history…")   // LOCAL PATCH (Kern 1.1.11)
         case .refreshingToday: return String(localized: "Refreshing today's activity…")
         case .completed(let date):
             return String(

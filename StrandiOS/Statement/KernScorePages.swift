@@ -213,12 +213,13 @@ private struct KernRepairScoresContent: View {
     @ObservedObject var engine: IntelligenceEngine
     let model: AppModel
     @State private var confirmRecalculate = false
+    @State private var confirmRecalculateAll = false   // LOCAL PATCH (Kern 1.1.11)
     @State private var confirmBaseline = false
     @State private var baselineReset = false
 
     private var busy: Bool {
         switch engine.analysisMaintenancePhase {
-        case .checking, .migrating, .manualRecent, .refreshingToday: return true
+        case .checking, .migrating, .manualRecent, .manualAll, .refreshingToday: return true   // LOCAL PATCH (Kern 1.1.11): manualAll
         default: return engine.computing
         }
     }
@@ -234,6 +235,7 @@ private struct KernRepairScoresContent: View {
         case .checking: return String(localized: "Checking recent insights…")
         case .migrating: return String(localized: "Updating calculations…")
         case .manualRecent: return String(localized: "Recalculating the last 21 days…")
+        case .manualAll: return String(localized: "Recalculating all history…")   // LOCAL PATCH (Kern 1.1.11)
         case .refreshingToday: return String(localized: "Refreshing today's activity…")
         case .completed(let date):
             return String(format: String(localized: "Completed %@"), locale: AppLanguage.activeLocale,
@@ -285,6 +287,11 @@ private struct KernRepairScoresContent: View {
                 action("Recalculate the last 21 days", "Can take several minutes", "clock.arrow.2.circlepath", disabled: busy) {
                     confirmRecalculate = true
                 }
+                // LOCAL PATCH (Kern 1.1.11): the whole history, as a formula change does once.
+                StatementRule()
+                action("Recalculate all history", "Every day since your first sync. Can take a long time", "arrow.counterclockwise", disabled: busy) {
+                    confirmRecalculateAll = true
+                }
             }
             Text("Only the worked-out scores change. Raw data and your sleep or workout corrections stay as they are.")
                 .font(.kern(.footnote)).foregroundStyle(Statement.dim).padding(.horizontal, 16)
@@ -312,6 +319,13 @@ private struct KernRepairScoresContent: View {
             Button("Cancel", role: .cancel) { }
         } message: {
             Text("This can take several minutes. Kern keeps all raw data and manual corrections and recalculates only derived scores.")
+        }
+        // LOCAL PATCH (Kern 1.1.11)
+        .alert("Recalculate all history?", isPresented: $confirmRecalculateAll) {
+            Button("Recalculate") { Task { _ = await engine.manuallyReanalyzeAllHistory() } }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Kern works out every day again from the raw data. With months of data this can take a long time and uses battery, so keep Kern open, ideally while charging. Raw data and your corrections stay as they are.")
         }
         .alert("Reset your Charge baseline?", isPresented: $confirmBaseline) {
             Button("Reset") { resetBaseline() }

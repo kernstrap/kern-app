@@ -59,7 +59,7 @@ struct AnalysisUpdateBanner: View {
         case .migrating: return .running
         case .completed: return .ended(.finished)
         case .failed(let message): return .ended(.failed(message))
-        case .idle, .checking, .manualRecent, .refreshingToday: return .quiet
+        case .idle, .checking, .manualRecent, .manualAll, .refreshingToday: return .quiet   // LOCAL PATCH (Kern 1.1.11): manualAll
         }
     }
 

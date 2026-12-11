@@ -117,7 +117,8 @@ struct KernStrapExperimentsView: View {
                 // MARK: LOCAL PATCH 275: all-day low-power sync — same key and same wording as the shared
                 //       SettingsView Lab card, so the catalog entry and the stored value are shared too.
                 toggle("Low-power sync", $lowPowerSyncEnabled)
-                note("Runs the overnight trickle all day: syncs triggered by the strap wait for the 15-minute floor instead of syncing on every event, so the phone does less work between charges. Opening Kern or tapping Sync now still syncs at full speed right away. The trade is staleness: on-screen data can be up to about 15 minutes old, and live heart rate is not as immediate.")
+                if lowPowerSyncEnabled { KernLowPowerIntervalPicker() }   // LOCAL PATCH (Kern 1.1.11)
+                note("Runs the overnight trickle all day: syncs triggered by the strap wait for the chosen interval instead of syncing on every event, so the phone does less work between charges. Opening Kern or tapping Sync now still syncs at full speed right away. The trade is staleness: on-screen data can be as old as the interval, and live heart rate is not as immediate.")
                 StatementRule()
                 // MARK: LOCAL PATCH 274: quiet Health observers — this page is iOS-only, so no #if here.
                 toggle("Quiet Apple Health observers", $quietObserversEnabled)
