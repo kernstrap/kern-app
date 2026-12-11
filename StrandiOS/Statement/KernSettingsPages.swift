@@ -878,7 +878,7 @@ struct KernConnectionView: View {
                 // LOCAL PATCH 193: Recording, Taps and buzzes and Battery are rows of Settings' first page and are
                 // not listed a second time here.
                 link(KernSettingsRoute.stepsSharing,
-                     "Steps and heart-rate sharing", "Step counting, and sending heart rate to other apps")
+                     "Heart-rate sharing", "Sending heart rate to a treadmill, bike or watch")   // LOCAL PATCH (Kern 1.1.12)
                 StatementRule()
                 KernToggle(title: "Keep screen on while syncing",
                            detail: "Only while a sync runs and Kern is open. Uses a little more battery.",
@@ -978,8 +978,6 @@ struct KernStepsSharingView: View {
     @AppStorage(HrBroadcaster.defaultsKey) private var phoneBroadcast = false
     @AppStorage(PuffinExperiment.broadcastHrKey) private var strapBroadcast = false
     @AppStorage("selectedWhoopModel") private var selectedWhoopModelRaw = WhoopModel.whoop4.rawValue
-    @State private var showCalibration = false
-
     private final class LogSink { weak var live: LiveState? }
     private let sink: LogSink
     @StateObject private var broadcaster: HrBroadcaster
@@ -994,55 +992,10 @@ struct KernStepsSharingView: View {
 
     private var strapCanBroadcast: Bool { model.kernStrapIsFiveMG(stored: selectedWhoopModelRaw) }   // LOCAL PATCH 193
 
-    private static func oneDecimal(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1))) }
-
-    private var calibrationSummary: String {
-        if profile.stepsManualCoefficient > 0 { return String(localized: "Manual") }
-        if profile.stepsCalibrationCoefficient > 0 {
-            return String(localized: "Auto · \(StepsCalibrationFormat.confidenceLabel(profile.stepsCalibrationConfidence)) confidence")
-        }
-        return String(localized: "Not calibrated")
-    }
-
     var body: some View {
         StatementScreen {
-            StatementHeader(title: "Steps and heart-rate sharing", subtitle: "")   // LOCAL PATCH 184; LOCAL PATCH (Kern 1.1.1): the row's name
-            StatementSectionLabel(text: "Steps")
-            // LOCAL PATCH 193: each strap its own row. The page showed both, so a 5.0/MG had a "Step estimate,
-            // WHOOP 4.0 only" row that did nothing for it, and a 4.0 a correction it does not use. The numbers in
-            // the words are written the way the figure beside them is (1,1 where the phone writes a comma).
-            StatementCard {
-                if strapCanBroadcast {
-                KernValueRow(title: "Step correction", detail: "Leave at \(Self.oneDecimal(1.1)) if your step count looks right") {   // LOCAL PATCH 174: the default
-                    HStack(spacing: 8) {
-                        Text(profile.stepTicksPerStep, format: .number.precision(.fractionLength(1)))
-                            .font(.kern(.body, .semibold)).monospacedDigit()
-                        Stepper("Step correction") {
-                            profile.stepTicksPerStep = ProfileStore.steppedStepScale(profile.stepTicksPerStep, up: true)
-                        } onDecrement: {
-                            profile.stepTicksPerStep = ProfileStore.steppedStepScale(profile.stepTicksPerStep, up: false)
-                        }
-                        .labelsHidden()
-                    }
-                }
-                } else {
-                Button { showCalibration = true } label: {
-                    KernValueRow(title: "Step estimate", detail: "From motion, set against your phone's count") {
-                        HStack(spacing: 6) {
-                            Text(calibrationSummary).font(.kern(.subheadline))
-                                .foregroundStyle(profile.stepsManualCoefficient > 0 ? Statement.accent : Statement.dim)
-                            Image(systemName: "chevron.right").font(.kern(.footnote, .semibold)).foregroundStyle(Statement.dim)
-                        }
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.kernPlain)
-                }
-            }
-            KernFootnote(text: strapCanBroadcast
-                         ? "If Kern shows \(10_000.formatted()) steps after a counted \(1_000.formatted())-step walk, set the correction to \(Self.oneDecimal(10))."
-                         : "A Gen 4 strap sends no step count, so Kern estimates steps from motion and calibrates them to your phone.")
-
+            StatementHeader(title: "Heart-rate sharing", subtitle: "")   // LOCAL PATCH 184; LOCAL PATCH (Kern 1.1.12): steps moved to Sources
+            // LOCAL PATCH (Kern 1.1.12): the Steps card moved to Settings › Sources (KernStepCorrectionSection).
             StatementSectionLabel(text: "Share your heart rate")
             KernPageIntro(text: "Let a treadmill, bike computer, Zwift or a sports watch read your heart rate.")
             StatementCard {
@@ -1079,11 +1032,7 @@ struct KernStepsSharingView: View {
                 KernFootnote(text: "The switch applies on the next connection, or right away when connected, and turning it off reverses it. Stop sharing sends the off command again even if the switch already looks off; your live heart rate in Kern is not affected.")
             }
         }
-        .kernPage("Steps and heart-rate sharing")   // LOCAL PATCH 184: one page title, in the page
-        .sheet(isPresented: $showCalibration) {
-            KernStepsCalibrationSheet(repo: model.repo, onClose: { showCalibration = false })   // LOCAL PATCH 218: Kern's sheet
-                .environmentObject(profile)
-        }
+        .kernPage("Heart-rate sharing")   // LOCAL PATCH 184: one page title, in the page; LOCAL PATCH (Kern 1.1.12)
         .onChange(of: phoneBroadcast) { _, on in if on { broadcaster.start() } else { broadcaster.stop() } }
         .onChange(of: strapBroadcast) { _, on in model.ble.setBroadcastHr(on) }
         .onAppear {
@@ -1167,5 +1116,73 @@ enum KernZoneBands {
     /// "132 to 145 bpm", and "173 bpm and up" for the top zone.
     static func text(_ band: (number: Int, first: Int, last: Int?)) -> String {
         band.last.map { "\(band.first) to \($0) bpm" } ?? "\(band.first) bpm and up"
+    }
+}
+
+// MARK: - LOCAL PATCH (Kern 1.1.12): step correction on Sources
+
+/// The Steps card that used to sit on Connection › Steps and heart-rate sharing, where it could only be found by
+/// searching. Now under Settings › Sources, next to "Steps from". A 5.0/MG gets the step
+/// correction, a 4.0 the step estimate from motion; same stored values as before.
+struct KernStepCorrectionSection: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var profile: ProfileStore
+    @AppStorage("selectedWhoopModel") private var selectedWhoopModelRaw = WhoopModel.whoop4.rawValue
+    @State private var showCalibration = false
+
+    private var strapCanBroadcast: Bool { model.kernStrapIsFiveMG(stored: selectedWhoopModelRaw) }   // LOCAL PATCH 193
+
+    private static func oneDecimal(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1))) }
+
+    private var calibrationSummary: String {
+        if profile.stepsManualCoefficient > 0 { return String(localized: "Manual") }
+        if profile.stepsCalibrationCoefficient > 0 {
+            return String(localized: "Auto · \(StepsCalibrationFormat.confidenceLabel(profile.stepsCalibrationConfidence)) confidence")
+        }
+        return String(localized: "Not calibrated")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {   // StatementScreen's own spacing
+            StatementSectionLabel(text: "Steps")
+            // LOCAL PATCH 193: each strap its own row. The page showed both, so a 5.0/MG had a "Step estimate,
+            // WHOOP 4.0 only" row that did nothing for it, and a 4.0 a correction it does not use. The numbers in
+            // the words are written the way the figure beside them is (1,1 where the phone writes a comma).
+            StatementCard {
+                if strapCanBroadcast {
+                KernValueRow(title: "Step correction", detail: "Leave at \(Self.oneDecimal(1.1)) if your step count looks right") {   // LOCAL PATCH 174: the default
+                    HStack(spacing: 8) {
+                        Text(profile.stepTicksPerStep, format: .number.precision(.fractionLength(1)))
+                            .font(.kern(.body, .semibold)).monospacedDigit()
+                        Stepper("Step correction") {
+                            profile.stepTicksPerStep = ProfileStore.steppedStepScale(profile.stepTicksPerStep, up: true)
+                        } onDecrement: {
+                            profile.stepTicksPerStep = ProfileStore.steppedStepScale(profile.stepTicksPerStep, up: false)
+                        }
+                        .labelsHidden()
+                    }
+                }
+                } else {
+                Button { showCalibration = true } label: {
+                    KernValueRow(title: "Step estimate", detail: "From motion, set against your phone's count") {
+                        HStack(spacing: 6) {
+                            Text(calibrationSummary).font(.kern(.subheadline))
+                                .foregroundStyle(profile.stepsManualCoefficient > 0 ? Statement.accent : Statement.dim)
+                            Image(systemName: "chevron.right").font(.kern(.footnote, .semibold)).foregroundStyle(Statement.dim)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.kernPlain)
+                }
+            }
+            KernFootnote(text: strapCanBroadcast
+                         ? "If Kern shows \(10_000.formatted()) steps after a counted \(1_000.formatted())-step walk, set the correction to \(Self.oneDecimal(10))."
+                         : "A Gen 4 strap sends no step count, so Kern estimates steps from motion and calibrates them to your phone.")
+        }
+        .sheet(isPresented: $showCalibration) {
+            KernStepsCalibrationSheet(repo: model.repo, onClose: { showCalibration = false })   // LOCAL PATCH 218: Kern's sheet
+                .environmentObject(profile)
+        }
     }
 }

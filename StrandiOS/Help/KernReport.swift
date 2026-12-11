@@ -191,12 +191,17 @@ final class KernReports: ObservableObject {
         return ((try? (json as NSData).compressed(using: .zlib) as Data) ?? json, nil, true)
     }
 
-    /// The log says what the app did, not the wearer's figures: heart rate and similar numbers are blanked.
+    /// The log says what the app did, not the wearer's figures: heart rate and similar numbers are blanked, and
+    /// (LOCAL PATCH, Kern 1.1.12, security audit) the labelled score, sleep, energy and body figures too. A figure
+    /// the log prints without one of these labels still goes; the screen says "heart figures are blanked", which
+    /// stays true.
     nonisolated static func withoutFigures(_ text: String) -> String {
         var out = text
         let patterns = [
             (#"\b\d{2,3}(\.\d+)?\s?bpm\b"#, "• bpm"),
             (#"\b(hr|rhr|bpm|hrv|rmssd|sdnn|spo2|resp|temp|skinTemp|ibi|rr)(\s?[=:]\s?)-?\d+(\.\d+)?"#, "$1$2•"),
+            (#"\b(recovery|strain|score|sleepScore|readiness|efficiency|deep|rem|light|awake|asleep|kcal|calories|activeKcal|steps|weight|weightKg|bodyFat|vo2|vo2max)(\s?[=:]\s?)-?\d+(\.\d+)?"#, "$1$2•"),
+            (#"\b\d+(\.\d+)?\s?(kcal|steps)\b"#, "• $2"),
         ]
         for (pattern, template) in patterns {
             guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { continue }

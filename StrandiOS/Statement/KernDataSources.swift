@@ -93,6 +93,8 @@ struct KernDataSourcesView: View {
             }
             KernSettingsNote(text: "The strap and your other devices are on Connection.")
 
+            KernStepCorrectionSection()   // LOCAL PATCH (Kern 1.1.12): moved here from Connection › Steps and heart-rate sharing
+
             StatementSectionLabel(text: "History from other apps")
             StatementCard {
                 source(.whoop, "Strap app export", "square.and.arrow.down.fill", Statement.accent,

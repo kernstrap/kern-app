@@ -742,6 +742,16 @@ private struct KernBackupPlacesScreen: View {
                 Button(String(localized: "Choose iCloud Drive")) { pick(iCloud: true) }
                     .buttonStyle(KernButtonStyle()).disabled(busy)
                 KernSetupLink(String(localized: "Use another folder")) { pick(iCloud: false) }
+                // LOCAL PATCH (Kern 1.1.12): setup had no way past this screen when iOS hands back no folder (a
+                // sideloaded build, ryanbr/noop #2356: Open does nothing). "Not now" keeps backups on this
+                // iPhone, as the iCloud-off screen's "Not now" does, and goes on.
+                if onCancel == nil {
+                    KernSetupLink(String(localized: "Not now")) {
+                        FolderBackup.useNoopFolder()
+                        FolderBackup.autoEnabled = true
+                        onNext()
+                    }
+                }
             }
             if let onCancel { KernSetupLink(String(localized: "Later"), action: onCancel) }
         }
@@ -757,7 +767,8 @@ private struct KernBackupPlacesScreen: View {
             placement = FolderBackup.placement()
             switch outcome {
             case .cancelled:
-                if !offPhone { note = String(localized: "No folder came back. If iCloud Drive was not in the list, it is probably off on this iPhone.") }
+                // LOCAL PATCH (Kern 1.1.12): the sheet closing without a folder is not only iCloud Drive being off.
+                if !offPhone { note = String(localized: "iOS gave Kern no folder. If iCloud Drive was not in the list, it is off on this iPhone. If you tapped Open and nothing happened, iOS is refusing the folder, which happens with apps installed through AltStore, SideStore or Feather: try Use another folder, or tap Not now (Later from Settings) and export a backup from Settings › Backup and dashboard later.") }
             case .onlyOnPhone:
                 onICloudOff()
             case .iCloud, .elsewhere:

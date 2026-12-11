@@ -17,6 +17,13 @@ struct KernAppleHealthOptionsView: View {
     // LOCAL PATCH (Kern 1.1.5): read, not watched. It publishes with every heartbeat and nothing here shows that (KernWatch).
     private var model: AppModel { KernWatched.model }
     @EnvironmentObject private var repo: Repository
+    @EnvironmentObject private var profile: ProfileStore   // LOCAL PATCH (Kern 1.1.12): the calorie calibration's profile
+    // LOCAL PATCH (Kern 1.1.12): "Calibrate calories against Apple Watch", which only the old NOOP Forge energy page
+    // reached, so no Kern screen could turn it on. Turning it on asks first.
+    @State private var calibration: EnergyCalibrationViewState = .off
+    @State private var calibrationBusy = false
+    @State private var confirmCalibration = false
+    @State private var confirmCalibrationReset = false
 
     @AppStorage("noop.importMonths") private var importMonths = ImportDepth.default.months
     @State private var confirmHrvRebuild = false
@@ -79,6 +86,29 @@ struct KernAppleHealthOptionsView: View {
                     KernSettingsToggle(title: "Write steps", detail: "The strap's count, beside the phone's own", isOn: $writeSteps)
                 }
 
+                // LOCAL PATCH (Kern 1.1.12)
+                StatementSectionLabel(text: "Calories")
+                StatementCard {
+                    KernSettingsToggle(title: "Calibrate calories against Apple Watch",
+                                       detail: calibrationDetail,
+                                       isOn: Binding(get: { calibration.status == .active || calibration.status == .learning },
+                                                     set: { on in
+                                                         if on { confirmCalibration = true }
+                                                         else { Task { await setCalibration(false) } }
+                                                     }))
+                        .disabled(calibrationBusy)
+                    if calibration.status == .active || calibration.status == .paused {
+                        StatementRule()
+                        row("Forget what it learned", "Back to the strap's own estimate", "arrow.counterclockwise",
+                            tint: Statement.heart, disabled: calibrationBusy) {
+                            confirmCalibrationReset = true
+                        }
+                    }
+                }
+                Text("Needs Apple Watch data in Apple Health from times you also wore the strap. Only active calories change; steps, heart rate and resting calories stay the strap's own.")
+                    .font(.kern(.footnote)).foregroundStyle(Statement.dim).padding(.horizontal, 16)
+                    .fixedSize(horizontal: false, vertical: true)
+
                 StatementSectionLabel(text: "Permissions")
                 StatementCard {
                     row("Refresh permissions", "Asks for data types added in a later update, such as weight", "checkmark.shield",
@@ -126,12 +156,57 @@ struct KernAppleHealthOptionsView: View {
             KernSettingsNote(text: "Only needed when this install cannot reach Apple Health itself. The setup guide and the ready-made Shortcut are in the project wiki.")
         }
         .kernPage("Apple Health")   // LOCAL PATCH 184: one page title, in the page
+        // LOCAL PATCH (Kern 1.1.12): the calorie calibration asks before it reads anything.
+        .task { calibration = await repo.energyCalibrationState() }
+        .alert("Let Kern learn from your Apple Watch data?", isPresented: $confirmCalibration) {
+            Button("Use my data") { Task { await setCalibration(true) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Kern compares the active calories your Apple Watch saved in Apple Health with its own estimate for the same hours, and learns one correction for your active calories. It is all worked out on this iPhone. Nothing is sent anywhere, and you can turn it off or make Kern forget it at any time.")
+        }
+        .alert("Forget what Kern learned?", isPresented: $confirmCalibrationReset) {
+            Button("Forget", role: .destructive) {
+                Task {
+                    calibrationBusy = true
+                    calibration = await repo.resetEnergyCalibration()
+                    calibrationBusy = false
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Active calories go back to the strap's own estimate. Your Apple Health data is not touched.")
+        }
         .alert("Rebuild HRV history?", isPresented: $confirmHrvRebuild) {
             Button("Rebuild anyway", role: .destructive) { health.startHrvSdnnRepair() }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("In this build the rebuild and the nightly write use different labels for the same night, so the rebuild leaves two HRV samples per night in Apple Health. The fix is upstream pull request 55 and is not in this build yet.")
         }
+    }
+
+    /// LOCAL PATCH (Kern 1.1.12): what the calorie calibration is doing, in one line.
+    private var calibrationDetail: String {
+        switch calibration.status {
+        case .off:
+            return String(localized: "Off. Active calories are the strap's own estimate")
+        case .learning:
+            return calibration.sampleDays > 0
+                ? String(localized: "Learning, \(calibration.sampleDays) days so far")
+                : String(localized: "Learning. Waiting for hours with both the strap and an Apple Watch")
+        case .active:
+            let factor = calibration.factor.map { "×" + $0.formatted(.number.precision(.fractionLength(2))) } ?? ""
+            return String(localized: "On, learned from \(calibration.sampleDays) days: active calories \(factor)")
+        case .paused:
+            return String(localized: "Paused. What it learned is kept")
+        }
+    }
+
+    /// LOCAL PATCH (Kern 1.1.12)
+    private func setCalibration(_ enabled: Bool) async {
+        guard !calibrationBusy else { return }
+        calibrationBusy = true
+        calibration = await repo.setEnergyCalibrationEnabled(enabled, profile: Repository.analyticsProfile(profile))
+        calibrationBusy = false
     }
 
     @ViewBuilder private var status: some View {

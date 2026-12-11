@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Security   // LOCAL PATCH (Kern 1.1.12): KernSyncTokenStore
 import StrandDesign
 import StrandAnalytics
 import StrandCore
@@ -72,7 +73,14 @@ final class KernSync: ObservableObject {
     }
 
     static var host: String { setting(hostKey, plist: "KernServerHost") }
-    static var token: String { setting(tokenKey, plist: "KernSyncToken") }
+    /// LOCAL PATCH (Kern 1.1.12, security audit): a token typed on the page lives in the Keychain, on this device
+    /// only, not in UserDefaults (which unencrypted Finder backups carry). The build's own token is unchanged.
+    static var token: String {
+        let typed = KernSyncTokenStore.current
+        if !typed.isEmpty { return typed }
+        let built = (Bundle.main.infoDictionary?["KernSyncToken"] as? String) ?? ""
+        return built.hasPrefix("$(") ? "" : built.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     static var baseURL: URL? {
         var text = host
@@ -596,7 +604,7 @@ struct KernServerBackupSection: View {
     @AppStorage(KernSync.enabledKey) private var enabled = true
     @AppStorage(KernSync.backupKey) private var backup = true
     @AppStorage(KernSync.hostKey) private var host = ""
-    @AppStorage(KernSync.tokenKey) private var token = ""
+    @State private var token = KernSyncTokenStore.current   // LOCAL PATCH (Kern 1.1.12): Keychain, not AppStorage
 
     private static let stamp: DateFormatter = {
         let formatter = DateFormatter()
@@ -648,6 +656,7 @@ struct KernServerBackupSection: View {
                     StatementRule()
                     SecureField(KernSync.token.isEmpty ? "Sync token" : "Sync token (set)", text: $token)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .onChange(of: token) { _, typed in KernSyncTokenStore.save(typed) }
                         .padding(.vertical, 8)
                     Text("Leave both empty to use the address and token this build was made with.")
                         .font(.kern(.footnote)).foregroundStyle(Statement.dim).padding(.top, 6)
@@ -705,4 +714,48 @@ final class KernBackgroundTask {
 struct KernSendable<Value>: @unchecked Sendable {
     let value: Value
     init(_ value: Value) { self.value = value }
+}
+
+/// LOCAL PATCH (Kern 1.1.12, security audit): the sync token typed on the server page, kept in the Keychain on this
+/// device only. A token an older build left in UserDefaults moves here the first time it is read.
+enum KernSyncTokenStore {
+    private static let service = "kern.sync"
+    private static let account = "token"
+
+    private static var query: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: account]
+    }
+
+    static var current: String {
+        var q = query
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: AnyObject?
+        if SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data {
+            return String(decoding: data, as: UTF8.self)
+        }
+        // An older build kept it in UserDefaults: move it, and drop the old copy only once the Keychain has it.
+        let old = (UserDefaults.standard.string(forKey: KernSync.tokenKey) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !old.isEmpty else { return "" }
+        if save(old) { UserDefaults.standard.removeObject(forKey: KernSync.tokenKey) }
+        return old
+    }
+
+    /// Keeps `text` (trimmed); an empty one removes the stored token, so the build's own is used again.
+    @discardableResult
+    static func save(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        SecItemDelete(query as CFDictionary)
+        guard !trimmed.isEmpty else {
+            UserDefaults.standard.removeObject(forKey: KernSync.tokenKey)
+            return true
+        }
+        var item = query
+        item[kSecValueData as String] = Data(trimmed.utf8)
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
+    }
 }

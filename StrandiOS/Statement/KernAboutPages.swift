@@ -271,6 +271,13 @@ enum KernReleaseNotes {
 
     static let releases: [Release] = [
         // LOCAL PATCH (Kern 1.1.4): 1.1.3 and 1.1.4 were missing here.
+        Release(version: "1.1.12", date: "December 2026", items: [
+            String(localized: "Step correction is easier to find: Settings › Sources, next to \"Steps from\"."),
+            String(localized: "Calibrate calories against Apple Watch, under Settings › Sources › Apple Health › Calories. Kern asks first, and everything is worked out on this iPhone. Nothing is sent anywhere."),
+            String(localized: "Setup no longer gets stuck on \"Keep your data safe\" when iOS won't hand Kern a folder. \"Not now\" keeps backups on this iPhone, and you can choose a folder later in Settings › Backup and dashboard."),
+            String(localized: "Problem reports blank score, sleep and calorie figures in the log too, not only heart figures."),
+            String(localized: "If you sync to your own server, a token you type is kept in the iPhone's keychain, and backups sent there are sealed so pieces of two backups can't be mixed."),
+        ]),
         Release(version: "1.1.11", date: "December 2026", items: [
             String(localized: "Low-power sync has a choice of interval: every 15 minutes, 30 minutes or an hour, under Settings › Battery. 30 minutes is the default, and today's scores are worked out in the background at the same pace. Opening Kern still syncs at once."),
             String(localized: "Recalculate all history, under Settings › Scores and calculations › Repair scores, works out every day again from the raw data."),

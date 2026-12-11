@@ -245,7 +245,9 @@ enum KernSettingsIndex {
         .init(title: "Devices", place: "Connection", words: "strap watch chest ring add pair forget merge remove", route: .connection),
         .init(title: "Steps from", place: "Sources", words: "which device data comes from steps source strap phone", route: .sources),
         .init(title: "Values by source", place: "Sources", words: "which device data comes from", route: .sources),
-        .init(title: "Steps and heart-rate sharing", place: "Connection", words: "step count correction broadcast gym machine", route: .stepsSharing),
+        .init(title: "Calibrate calories against Apple Watch", place: "Sources › Apple Health", words: "calories kcal active energy calibration watch learn", route: .appleHealth),   // LOCAL PATCH (Kern 1.1.12)
+        .init(title: "Step correction", place: "Sources", words: "steps count correction calibration estimate motion", route: .sources),   // LOCAL PATCH (Kern 1.1.12)
+        .init(title: "Heart-rate sharing", place: "Connection", words: "broadcast gym machine treadmill bike zwift watch", route: .stepsSharing),
         .init(title: "Profile", place: "You", words: "height weight age born sex max heart rate zones", route: .profile),
         .init(title: "Weight", place: "Profile", words: "weigh-in kg scale log", route: .weight),   // LOCAL PATCH 213: Body is its home
         .init(title: "Energy plan", place: "You", words: "calories kcal goal deficit surplus intake formula", route: .energyPlan),
