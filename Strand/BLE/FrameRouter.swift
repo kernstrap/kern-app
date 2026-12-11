@@ -436,7 +436,7 @@ public final class FrameRouter {
             // withholds the rest. Test Centre → Connection gated on top of that, so nothing here reaches a
             // default (shareable) strap log. Log-only; decodes and persists nothing.
             if family == .whoop5, let cmd = parsed.cmdName,
-               cmd.hasPrefix("GET_HELLO("),          // not GET_HELLO_HARVARD: Schema appends "(145)"
+               cmd.hasPrefix("GET_HELLO("),          // not GET_HELLO_HARVARD — Schema appends "(145)"
                TestCentre.active(.connection),
                let pay = Self.commandResponsePayload(in: frame, family: family) {
                 state.append(log: HelloIdentityProbe.report(payload: pay) + ": locate the strap serial (#1303)")

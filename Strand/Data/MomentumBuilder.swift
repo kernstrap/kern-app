@@ -179,7 +179,7 @@ enum MomentumBuilder {
     /// Deliberately generous: waking to a strap that died at 03:00 loses the night either way.
     static let nightRuntimeHours: Double = 10
 
-    // MARK: - Tier 5: context that is true of the day being read
+    // MARK: - Tier 5 — context that is true of the day being read
 
     private static func appendCycle(_ i: Inputs, into out: inout [MomentumMessage]) {
         guard let title = i.cyclePhaseTitle else { return }
@@ -240,7 +240,7 @@ enum MomentumBuilder {
         }
     }
 
-    // MARK: - Tier 1 / 3: training
+    // MARK: - Tier 1 / 3 — training
 
     private static func appendTraining(_ i: Inputs, into out: inout [MomentumMessage]) {
         // Only when the week is genuinely running out (see the note at the top of the file). "2 of 3

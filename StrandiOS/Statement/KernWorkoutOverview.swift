@@ -126,6 +126,7 @@ enum KernWeatherLookup {
 
     /// Open-Meteo's hourly weather and air quality at the hour the workout started (UTC).
     private static func openMeteo(lat: Double, lon: Double, startTs: Int) async -> KernWorkoutWeather? {
+        guard !KernExample.active else { return nil }   // LOCAL PATCH (Kern 1.1.8): nothing goes out from the example
         let start = Date(timeIntervalSince1970: TimeInterval(startTs))
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

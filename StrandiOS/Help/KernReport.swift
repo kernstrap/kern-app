@@ -507,7 +507,10 @@ struct KernReportView: View {
                 StatementRule()
                 StatementRow(label: "To", detail: "Kern's developer, nobody else", value: "")
             }
-            if let next = reports.nextAllowed {
+            if KernExample.active {   // LOCAL PATCH (Kern 1.1.8): nothing goes out from the example
+                primary("Send", enabled: false) {}
+                note("Reports can't be sent while you look around with example data. Leave the example first, with the button at the top.")
+            } else if let next = reports.nextAllowed {
                 primary("Send", enabled: false) {}
                 note("One report every 10 minutes from this phone. You can send this at \(next.formatted(date: .omitted, time: .shortened)).")
             } else {

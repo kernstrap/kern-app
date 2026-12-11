@@ -149,6 +149,8 @@ struct StrandiOSApp: App {
         CoachCheckIn.registerCategory()
         GoalEventNotifier.registerCategory()
         ActivitySuggestionNotifier.registerCategories()
+        // LOCAL PATCH (Kern 1.1.9): the learned stage model, before any analysis pass can start.
+        KernShadowStager.install()
         let model = AppModel()
         // LOCAL PATCH: the strap alarm's notification buttons.
         AlarmActions.registerCategory()

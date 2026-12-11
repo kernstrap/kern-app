@@ -1852,6 +1852,8 @@ public final class BLEManager: NSObject, ObservableObject {
     /// silently un-pause the give-up and re-run the full refusal hammer, forever, one burst per event
     /// (#78 hole-2; Android's onBluetoothRadioOn always had the correct one-attempt-latched shape).
     public func connect(model: WhoopModel = .persisted) {
+        guard !KernExample.active else { return }   // LOCAL PATCH (Kern 1.1.8): nothing in or out in the example
+        userAskedToConnect = true   // LOCAL PATCH (Kern 1.1.8): opens the automatic paths before setup ends
         // #747/#750: re-arm on the user's explicit retry: clear the give-up streak + pause so this fresh
         // attempt isn't immediately re-paused and the auto-reconnect works again if it bonds.
         if autoReconnectPausedForBondLoop {
@@ -1880,6 +1882,7 @@ public final class BLEManager: NSObject, ObservableObject {
     /// path schedules nothing afterwards, so the hammer loop cannot restart. A genuine bond still fully
     /// resets via the didWriteValueFor path, so a strap freed since the give-up self-heals.
     func connectFromSystem(model: WhoopModel = .persisted) {
+        guard !KernExample.active else { return }   // LOCAL PATCH (Kern 1.1.8): nothing in or out in the example
         // #1881: the gate belongs HERE, not in the shared `connectCore`. This file already draws the line
         // the fix needs (`connect()` is the user's explicit Connect button, and every system-initiated
         // path "MUST use connectFromSystem()") and the report's complaint is only ever about NOOP acting
@@ -2373,7 +2376,21 @@ public final class BLEManager: NSObject, ObservableObject {
     /// `reason` names the entry point in the strap log, so a "why did my ring's data grow legs" report
     /// says which path tried. Logged only on the transition into blocking, so a rotation timer cannot
     /// flood the log.
+    // LOCAL PATCH (Kern 1.1.8): set by the explicit connect() (setup's Find my strap, Settings › Strap).
+    private var userAskedToConnect = false
+
     private func whoopConnectAllowed(_ reason: String) -> Bool {
+        // LOCAL PATCH (Kern 1.1.8): no connection Kern starts by itself before setup is finished or in the
+        // example. A fresh install on a phone that still holds the strap's bond otherwise connected and synced
+        // while the terms were on screen, so real data landed under the example and was trimmed off the strap.
+        if KernExample.active { return false }
+        if !userAskedToConnect && !UserDefaults.standard.bool(forKey: "noop.onboarded") {
+            if lastBlockedConnectReason != reason {
+                lastBlockedConnectReason = reason
+                log("Not connecting by itself (\(reason)): setup not finished")
+            }
+            return false
+        }
         if whoopIsActiveDevice { return true }
         // The flag is a CACHE of a registry fact, and the registry is the authority. Re-validate before
         // refusing, so the gate can never latch: it is set from the coordinator's stop/start closures and
@@ -2429,6 +2446,7 @@ public final class BLEManager: NSObject, ObservableObject {
     /// The wizard MUST call `stopWhoopScan()` before any normal connect resumes. This mode owns the
     /// central while active. No-op-to-the-connect-path: it never touches `peripheral`/bond state.
     public func scanForWhoops() {
+        guard !KernExample.active else { return }   // LOCAL PATCH (Kern 1.1.8): nothing in or out in the example
         guard central.state == .poweredOn else {
             log("Add-a-WHOOP scan: Bluetooth not powered on (state=\(central.state.rawValue))")
             return
@@ -3331,6 +3349,17 @@ public final class BLEManager: NSObject, ObservableObject {
                 chunks: state.syncChunksThisSession,
                 rows: backfiller?.sessionRowsPersisted ?? 0,
                 deepPackets: state.deepPacketsThisSession)
+            // LOCAL PATCH (Kern 1.1.9): a 5/MG that sent NOTHING for a history request on this link gets a fresh
+            // link and one more try. Seen in a field log: three requests on one link timed out empty; the
+            // first request after a new connection (the app force-closed) drained the whole night at once.
+            // At most once in 10 minutes, so a strap that really has nothing cannot loop.
+            if selectedModel.deviceFamily == .whoop5, !bankedThisOffload, state.connected,
+               Date().timeIntervalSince(lastSilentStrapBounceAt) > 600, let p = peripheral {
+                lastSilentStrapBounceAt = Date()
+                pendingForegroundSyncRequestedAt = Date()   // the reconnect runs the sync at the app-open tier
+                log("Backfill: the strap sent nothing for the history request: reconnecting once and asking again.")
+                DispatchQueue.main.async { [weak self] in self?.central.cancelPeripheralConnection(p) }
+            }
             if selectedModel.deviceFamily == .whoop5 {
                 let crossed = whoop5EmptyOffload.recordOffload(bankedRecords: bankedThisOffload)
                 if whoop5EmptyOffload.historyEmpty {
@@ -3909,7 +3938,7 @@ public final class BLEManager: NSObject, ObservableObject {
         guard state.worn else {
             log("Deep-data: the R22 stream is on-wrist only. Put the strap ON, then try again."); return
         }
-        state.r22FlagsAccepted = 0   // fresh attempt: count this send's ACKs from zero
+        state.r22FlagsAccepted = 0   // fresh attempt — count this send's ACKs from zero
         let frames = Whoop5Config.enableR22Sequence
         log("Deep-data: sending the \(frames.count)-flag enable_r22 sequence (experimental, reversible)…")
         for (i, flag) in frames.enumerated() {
@@ -4611,7 +4640,7 @@ public final class BLEManager: NSObject, ObservableObject {
         }
     }
 
-    // MARK: Reboot (user-initiated, confirmation-gated): see docs/PROTOCOL.md "Destructive commands"
+    // MARK: Reboot (user-initiated, confirmation-gated) — see docs/PROTOCOL.md "Destructive commands"
 
     /// Monotonic timestamp of the last user-requested reboot, or nil. Set when `rebootStrap()` sends the
     /// command; consumed by `didDisconnectPeripheral` (to log how long the link stayed up = the strap acting
@@ -5845,7 +5874,10 @@ public final class BLEManager: NSObject, ObservableObject {
         return BackfillPolicy.quietDeferReason(trigger: trigger, minuteOfDay: minuteOfDay,
                                                startMin: quietStart, endMin: quietEnd,
                                                powerSavingActive: powerSavingLeverActive,
-                                               allDayTrickle: LowPowerSyncPrefs.isEnabled)
+                                               allDayTrickle: LowPowerSyncPrefs.isEnabled,
+                                               // LOCAL PATCH (Kern 1.1.9): a wake 15+ min after the last offload is the trickle's tick.
+                                               sinceLastOffload: (UserDefaults.standard.object(forKey: BLEManager.backfillLastAtKey) as? Double)
+                                                   .map { Date().timeIntervalSince1970 - $0 } ?? .infinity)
     }
 
     /// The single gated entry point for every historical-offload kick. Applies the connection/state
@@ -5990,6 +6022,8 @@ public final class BLEManager: NSObject, ObservableObject {
     /// this process is alive, and the window to consume it is one reconnect away. Bounded by the same TTL
     /// as the pending manual request so a stale park cannot fire an offload long after anyone asked.
     private var pendingForegroundSyncRequestedAt: Date?
+    /// LOCAL PATCH (Kern 1.1.9): when the last silent-strap reconnect ran (see the offload timeout branch).
+    private var lastSilentStrapBounceAt: Date = .distantPast
 
     /// Record that a manual sync was asked for before the link was ready.
     public func armPendingManualSync() {
@@ -6088,6 +6122,7 @@ public final class BLEManager: NSObject, ObservableObject {
     /// already-gated `connectFromSystem`) and this method's own family-rotation timer, which cannot start
     /// a scan that one of those did not. Gating here as well would block the user's Connect.
     private func startScan(for model: WhoopModel, allowFallback: Bool) {
+        guard !KernExample.active else { return }   // LOCAL PATCH (Kern 1.1.8): nothing in or out in the example
         advertisementLogged = false
         cancelScanFallback()
         // Each scan asks the registry again and listens again: between two scans the wearer can have
@@ -8294,7 +8329,7 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
         case .firstBond:
             didBond = true
             state.bonded = true
-            state.encryptedBond = true   // WHOOP 4 confirmed-write bond is always genuine, #69
+            state.encryptedBond = true   // WHOOP 4 confirmed-write bond is always genuine — #69
             bondedAt = Date()            // #617: start the bond→drop stopwatch for the bond-loop detector
             noteGenuineBond(of: peripheral)   // #52: this strap bonds fine; clears any pin-refusal streak
             emitConnectionBondState("encryptedBond family=whoop4 (confirmed write acked)")
@@ -8404,7 +8439,7 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
         guard connectHandshakeDone, cmdNotifyConfirmedActive, !connectSettledSignaled else { return }
         connectSettledSignaled = true
         state.connectSettled &+= 1
-        restoreNeedsResubscribe = false   // #613: forced re-subscribe pass is done. Keep-alive resumes normal
+        restoreNeedsResubscribe = false   // #613: forced re-subscribe pass is done — keep-alive resumes normal
         log("Connect settled: handshake done + cmd-notify confirmed. Alarm re-arm (if due) can fire now")
     }
 

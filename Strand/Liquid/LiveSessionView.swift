@@ -444,7 +444,7 @@ struct LiveSessionSummarySheet: View {
         return parts.joined(separator: " · ")
     }
 
-    // MARK: Verdict (pure + honest: fractions of the banked totals, no editorialising beyond them)
+    // MARK: Verdict (pure + honest — fractions of the banked totals, no editorialising beyond them)
 
     static func verdict(row: LiveSessionRow) -> String {
         let total = row.inBandSec + row.belowSec + row.aboveSec

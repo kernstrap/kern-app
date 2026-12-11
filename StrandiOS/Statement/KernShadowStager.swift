@@ -23,23 +23,38 @@ enum KernShadowStager {
         set { UserDefaults.standard.set(newValue, forKey: lastRecordedKey) }
     }
 
+    /// LOCAL PATCH (Kern 1.1.9): the "Sleep stages" choice, "learned" (the default) or "kern".
+    static let choiceKey = "kern.sleepStages"
+    static var learnedChosen: Bool { UserDefaults.standard.string(forKey: choiceKey) != "kern" }
+    private static var installFailed = false
+
+    /// LOCAL PATCH (Kern 1.1.9): loads the model before `AppModel` exists, so the first analysis pass of a launch
+    /// (and the AI-49 rebuild) already stages with it. Was a background load after launch while it was shadow only.
+    static func install() {
+        guard let first = load("kern-stage-first"), let second = load("kern-stage-second"),
+              let pair = SleepStageModel(first: first, second: second, version: "renoop:\(first.source.prefix(12))")
+        else { installFailed = true; return }
+        SleepStageLearned.model = pair
+        SleepStageLearned.enabled = learnedChosen
+    }
+
+    /// LOCAL PATCH (Kern 1.1.9): the setting changed.
+    static func choose(learned: Bool) {
+        UserDefaults.standard.set(learned ? "learned" : "kern", forKey: choiceKey)
+        SleepStageLearned.enabled = learned
+    }
+
     static func start(model: AppModel) {
         self.model = model
-        Task.detached(priority: .utility) {
-            guard let first = load("kern-stage-first"), let second = load("kern-stage-second"),
-                  let pair = SleepStageModel(first: first, second: second, version: "renoop:\(first.source.prefix(12))")
-            else {
-                await MainActor.run { log("shadow stages: model files missing or not this build's columns, off") }
-                return
-            }
-            SleepStageLearned.model = pair
-            await MainActor.run {
-                subscription = model.repo.$refreshSeq.dropFirst()
-                    .debounce(for: .seconds(10), scheduler: RunLoop.main)
-                    .sink { _ in Task { await run() } }
-                Task { await run() }
-            }
+        guard !installFailed, SleepStageLearned.model != nil else {
+            log("shadow stages: model files missing or not this build's columns, off")
+            return
         }
+        log("sleep stages: \(SleepStageLearned.active ? "learned model" : "Kern's own")")
+        subscription = model.repo.$refreshSeq.dropFirst()
+            .debounce(for: .seconds(10), scheduler: RunLoop.main)
+            .sink { _ in Task { await run() } }
+        Task { await run() }
     }
 
     nonisolated private static func load(_ name: String) -> SleepStageTrees? {
@@ -51,7 +66,8 @@ enum KernShadowStager {
     private static func log(_ line: String) { model?.live.append(log: line, domain: nil) }
 
     private static func run() async {
-        guard !running, let model, SleepStageLearned.model != nil else { return }
+        // LOCAL PATCH (Kern 1.1.9): with "Sleep stages: Learned" the stored night is the model's own; nothing to compare.
+        guard !running, let model, SleepStageLearned.model != nil, !SleepStageLearned.active else { return }
         running = true
         defer { running = false }
         let repo = model.repo

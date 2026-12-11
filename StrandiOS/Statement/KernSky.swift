@@ -124,10 +124,15 @@ final class KernSkyWeather: NSObject, ObservableObject, CLLocationManagerDelegat
         #if DEBUG
         if UserDefaults.standard.string(forKey: "kernDebugSky") != nil { return }
         #endif
+        // LOCAL PATCH (Kern 1.1.8): nothing in the example data, where nothing goes out; the sky follows the clock.
+        guard !KernExample.active else { return }
         let placeDue = place.map { now.timeIntervalSince($0.at) > 86_400 } ?? true
         if placeDue {
             switch manager.authorizationStatus {
-            case .notDetermined: manager.requestWhenInUseAuthorization()   // the answer arrives below
+            // LOCAL PATCH (Kern 1.1.8): not before setup is done. Home renders under the setup screens, so the system
+            // prompt came up over the first screen with nothing said yet; setup's weather step asks.
+            case .notDetermined:
+                if UserDefaults.standard.bool(forKey: "noop.onboarded") { manager.requestWhenInUseAuthorization() }
             case .authorizedWhenInUse, .authorizedAlways: manager.requestLocation()
             default: break   // refused: an older place still serves, else the clock alone
             }

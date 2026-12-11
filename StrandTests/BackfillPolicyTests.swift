@@ -248,6 +248,22 @@ final class BackfillPolicyTests: XCTestCase {
             startMin: s, endMin: e, powerSavingActive: false))
     }
 
+    /// LOCAL PATCH (Kern 1.1.9): a strap event or reconnect 15 minutes or more after the last offload IS the
+    /// trickle's tick and runs, in the window and all day; sooner ones and the auto-continue re-kicks defer.
+    func testTrickleTickRidesALateEnoughWake() {
+        let (s, e) = (22 * 60, 7 * 60)
+        for trigger in [BackfillTrigger.strap, .connect] {
+            XCTAssertNil(BackfillPolicy.quietDeferReason(trigger: trigger, minuteOfDay: 3 * 60,
+                startMin: s, endMin: e, powerSavingActive: false, allDayTrickle: true, sinceLastOffload: 20 * 60))
+            XCTAssertNil(BackfillPolicy.quietDeferReason(trigger: trigger, minuteOfDay: 12 * 60,
+                startMin: s, endMin: e, powerSavingActive: false, allDayTrickle: true, sinceLastOffload: 15 * 60))
+            XCTAssertEqual(BackfillPolicy.quietDeferReason(trigger: trigger, minuteOfDay: 3 * 60,
+                startMin: s, endMin: e, powerSavingActive: false, allDayTrickle: true, sinceLastOffload: 5 * 60), .quietHours)
+        }
+        XCTAssertEqual(BackfillPolicy.quietDeferReason(trigger: .autoContinue, minuteOfDay: 12 * 60,
+            startMin: s, endMin: e, powerSavingActive: false, allDayTrickle: true, sinceLastOffload: 60 * 60), .lowPowerSync)
+    }
+
     /// Inside the window the CLOCK still wins the name (quiet hours is the pre-existing, more specific
     /// cause and the log line readers already know) while the deferral itself happens either way. With
     /// the switch off, in-window deferral keeps the `.quietHours` cause.

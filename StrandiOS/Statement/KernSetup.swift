@@ -113,7 +113,11 @@ struct KernSetupFlow: View {
         ZStack {
             switch stage {
             case .welcome:
-                KernSetupWelcome(onStart: { go(.strap) }, onRestore: { go(.restore) })
+                KernSetupWelcome(onStart: { go(.strap) }, onRestore: { go(.restore) },
+                                 onExample: {   // LOCAL PATCH (Kern 1.1.8)
+                                     await KernExample.enter(model: KernWatched.model)
+                                     onFinished()
+                                 })
             case .restore:
                 KernSetupRestore(onBack: { go(.welcome) }, onFinished: onFinished)
             case .strap:
@@ -161,6 +165,9 @@ struct KernSetupFlow: View {
 private struct KernSetupWelcome: View {
     let onStart: () -> Void
     let onRestore: () -> Void
+    /// LOCAL PATCH (Kern 1.1.8): "Look around with example data" (`KernExample`), for someone without a strap yet.
+    let onExample: () async -> Void
+    @State private var filling = false
 
     var body: some View {
         KernSetupPage(title: String(localized: "Your strap, on your phone"),
@@ -172,7 +179,15 @@ private struct KernSetupWelcome: View {
                 .accessibilityHidden(true)
         } actions: {
             Button(String(localized: "Set up Kern"), action: onStart).buttonStyle(KernButtonStyle())
+                .disabled(filling)
             KernSetupLink(String(localized: "Restore from a backup"), action: onRestore)
+                .disabled(filling)
+            KernSetupLink(filling ? String(localized: "Filling in example data…")
+                                  : String(localized: "Look around with example data")) {
+                filling = true
+                Task { await onExample() }
+            }
+            .disabled(filling)
         }
     }
 }
@@ -971,6 +986,7 @@ enum KernBackupOffer {
     /// Once, on a phone that was set up before: when backups stay on the phone or are not locked.
     static var due: Bool {
         guard UserDefaults.standard.bool(forKey: "noop.onboarded"),
+              !KernExample.active,   // LOCAL PATCH (Kern 1.1.8): no backups of the example
               !UserDefaults.standard.bool(forKey: shownKey) else { return false }
         return FolderBackup.placement() != .elsewhere || !KernBackupKeys.isLocked
     }

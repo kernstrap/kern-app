@@ -796,7 +796,10 @@ struct HealthBrowseView: View {
 
     var body: some View {
         ScrollView {
-          VStack(alignment: .leading, spacing: 14) { nightLayout }   // LOCAL PATCH 180
+          VStack(alignment: .leading, spacing: 14) {
+              KernExampleInset().padding(.horizontal, -16)   // LOCAL PATCH (Kern 1.1.8): the example data's pill
+              nightLayout
+          }   // LOCAL PATCH 180
               .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 96)
         }
         .kernScrollsToTop()   // LOCAL PATCH 195: a second tap on the open tab, with Kern's own bar

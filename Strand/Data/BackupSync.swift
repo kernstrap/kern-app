@@ -353,6 +353,7 @@ enum FolderBackup {
     /// Returns true on success. Runs the whole-DB ZIP off the caller's thread; never touches UI.
     @discardableResult
     static func backupNow(checkpoint: @escaping () async -> Bool) async -> Bool {
+        guard !KernExample.active else { return false }   // LOCAL PATCH (Kern 1.1.8): no backups of the example
         guard let folder = resolveFolder() else { return false }
         let scoped = folder.startAccessingSecurityScopedResource()
         defer { if scoped { folder.stopAccessingSecurityScopedResource() } }

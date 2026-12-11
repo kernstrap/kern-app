@@ -114,12 +114,12 @@ struct KernStrapExperimentsView: View {
                     }
                 note("Gen 5 only. How your day moves over a week, compared with a large study, as a rhythm age. Opens from Body. Needs three days worn day and night. Beta, not a medical age.")
                 StatementRule()
-                // MARK: LOCAL PATCH 275: all-day low-power sync: same key and same wording as the shared
+                // MARK: LOCAL PATCH 275: all-day low-power sync — same key and same wording as the shared
                 //       SettingsView Lab card, so the catalog entry and the stored value are shared too.
                 toggle("Low-power sync", $lowPowerSyncEnabled)
                 note("Runs the overnight trickle all day: syncs triggered by the strap wait for the 15-minute floor instead of syncing on every event, so the phone does less work between charges. Opening Kern or tapping Sync now still syncs at full speed right away. The trade is staleness: on-screen data can be up to about 15 minutes old, and live heart rate is not as immediate.")
                 StatementRule()
-                // MARK: LOCAL PATCH 274: quiet Health observers. This page is iOS-only, so no #if here.
+                // MARK: LOCAL PATCH 274: quiet Health observers — this page is iOS-only, so no #if here.
                 toggle("Quiet Apple Health observers", $quietObserversEnabled)
                 note("Stops Kern waking itself up for the data it just wrote to Apple Health. With this on, Apple Health only wakes Kern for heart rate, sleep and other data written by other apps and devices. If Apple Health rejects the filter, Kern falls back to the old behaviour and the export log says which mode ran.")
             }

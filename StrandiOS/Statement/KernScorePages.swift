@@ -125,6 +125,7 @@ struct KernCalculationsView: View {
     @AppStorage(UnitPrefs.hrvWindowKey) private var hrvWindowRaw = HrvWindow.whole.rawValue
     @AppStorage(PuffinExperiment.sleepStagerMethodKey) private var sleepStagerMethodRaw = ""
     @AppStorage(PuffinExperiment.motionAwareWakeKey) private var motionAwareWake = false
+    @AppStorage(KernShadowStager.choiceKey) private var sleepStagesRaw = "learned"   // LOCAL PATCH (Kern 1.1.9)
 
     private func recalculateRecent() {
         Task { await model.intelligence.analyzeRecent(); await model.repo.refresh() }
@@ -173,6 +174,17 @@ struct KernCalculationsView: View {
                 }
                 .onChange(of: sleepStagerMethodRaw) { _, _ in recalculateRecent() }
                 kernNote("V3 finds the start of sleep more cautiously and stages it like V2. V2 is the previous method, V1 the original one. Changing it works out recent nights again.")
+                StatementRule()
+                // LOCAL PATCH (Kern 1.1.9): who stages the night inside the times the method found.
+                KernPickerRow(label: String(localized: "Sleep stages"), selection: $sleepStagesRaw) {
+                    Text("Learned").tag("learned")
+                    Text(verbatim: "Kern").tag("kern")
+                }
+                .onChange(of: sleepStagesRaw) { _, raw in
+                    KernShadowStager.choose(learned: raw != "kern")
+                    recalculateRecent()
+                }
+                kernNote("Learned uses a model trained on sleep lab recordings; tested on 122 people it never saw, it matched the lab more closely than Kern's own staging. Experimental. A night with too little motion or heart rate keeps Kern's own stages. Changing it works out recent nights again.")
                 StatementRule()
                 Toggle(isOn: $motionAwareWake) {
                     Text("Wake check").font(.kern(.body)).foregroundStyle(Statement.text)

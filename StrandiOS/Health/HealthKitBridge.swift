@@ -484,6 +484,7 @@ final class HealthKitBridge: ObservableObject {
     /// Request read + write permission. HealthKit never reveals whether *read* was granted, so we
     /// treat a successful request as `.authorized` and let queries return empty if the user declined.
     func requestAuthorization() async {
+        guard !KernExample.active else { return }   // LOCAL PATCH (Kern 1.1.8): nothing in or out in the example
         guard HKHealthStore.isHealthDataAvailable() else { auth = .unavailable; return }
         // A free-signed build (no `com.apple.developer.healthkit` entitlement) can NEVER reach Health:
         // `requestAuthorization` either throws "Missing application-identifier"/"missing entitlement"

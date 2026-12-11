@@ -136,6 +136,7 @@ final class KernSync: ObservableObject {
     }
 
     private func run(day: StatementDay, repo: Repository, profile: ProfileStore, everything: Bool) async {
+        guard !KernExample.active else { return }   // LOCAL PATCH (Kern 1.1.8): nothing in or out in the example
         // LOCAL PATCH 181: two callers can pass their checks before either starts; only one sync runs.
         guard !running else { return }
         running = true

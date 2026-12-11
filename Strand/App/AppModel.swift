@@ -727,17 +727,16 @@ final class AppModel: ObservableObject {
             // both a real launch cost and enough noise to invalidate every phase measurement after it.
             // `WhoopStore.diagHrPartitions()` is kept so the census can be taken on demand when a
             // multi-source install needs explaining; it just isn't in the launch path.
-            #if DEBUG
-            // DEBUG-only: when launched with `--demo-seed`, populate a deterministic synthetic
-            // dataset so an empty simulator/dev build can walk every screen (verification + marketing
-            // screenshots). No-op in Release (whole seeder is #if DEBUG) and once data already exists.
+            // LOCAL PATCH (Kern 1.1.8): no longer DEBUG only, so the example data (`KernExample`) is topped up to today
+            // on each launch while it is on.
+            // When launched with `--demo-seed`, or while the example is on, populate a deterministic synthetic
+            // dataset so an empty install can walk every screen. No-op otherwise and once data already exists.
             if AppleDemoSeeder.requested, let store = await self.repo.storeHandle() {
                 await AppleDemoSeeder.seedIfRequested(into: store)
                 // Give the demo a plausible strap battery so the Today header badge renders (the live
                 // battery is runtime-only and nil without a connected strap).
                 self.live.batteryPct = 68
             }
-            #endif
             // First paint is bounded by recent display data, never the user's complete archive. Full
             // history remains queryable through the range APIs used by history/Coach surfaces.
             await self.repo.refresh(days: 120)
@@ -2022,6 +2021,8 @@ final class AppModel: ObservableObject {
             .debounce(for: .seconds(1.5), scheduler: RunLoop.main)
             .sink { [weak self] kg in
                 guard let self else { return }
+                // LOCAL PATCH (Kern 1.1.8): leaving the example resets the profile; that is not a weigh-in.
+                guard Date() > KernExample.quietProfileUntil else { return }
                 Task { @MainActor in await self.repo.setTodayWeight(kg: kg) }
             }
         guard profileEnergyCancellable == nil else { return }
@@ -3016,8 +3017,16 @@ final class AppModel: ObservableObject {
         #endif
     }
 
+    /// LOCAL PATCH (Kern 1.1.9): one app-open stop per ring. Every return to the app used to re-send Stop Haptics
+    /// (six times in five minutes), each refused by a strap that had already stopped, while the sync stalled.
+    private var lastAppOpenAlarmStopAt: Date = .distantPast
+
     func stopAlarmIfRinging(reason: String) {
         guard Self.alarmIsLikelyRinging(now: Date()) else { return }
+        if reason == "app opened" {
+            guard Date().timeIntervalSince(lastAppOpenAlarmStopAt) > 15 * 60 else { return }
+            lastAppOpenAlarmStopAt = Date()
+        }
         live.append(log: Self.stamped("Alarm stop (\(reason))"))
         ble.stopAlarmHaptics()
     }

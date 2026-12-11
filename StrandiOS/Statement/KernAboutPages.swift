@@ -271,6 +271,19 @@ enum KernReleaseNotes {
 
     static let releases: [Release] = [
         // LOCAL PATCH (Kern 1.1.4): 1.1.3 and 1.1.4 were missing here.
+        Release(version: "1.1.9", date: "December 2026", items: [
+            String(localized: "Sleep stages from a model trained on sleep lab recordings. Tested on 122 people it never saw, it matched the lab more closely than Kern's own staging and no longer puts deep sleep in the first minutes of the night. Your past nights are staged again once; bed and wake times you corrected stay as they are. Kern's own staging is still there under Settings › Scores and calculations › Calculations."),
+            String(localized: "Syncing at night with Low-power sync on: a strap that reconnects after 15 minutes or more now syncs, where before nothing synced until you opened Kern. When the strap sends nothing, Kern reconnects once and asks again, and Home says \"Strap not answering\" instead of \"Syncing\"."),
+        ]),
+        Release(version: "1.1.8", date: "December 2026", items: [
+            String(localized: "Look around with example data: a choice on the first screen that fills Kern with made-up weeks, so you can see everything before your strap arrives. \"Set up Kern\" at the top removes it again."),
+            String(localized: "A fresh install no longer connects to a strap or asks for your location before you have set it up."),
+        ]),
+        Release(version: "1.1.7", date: "December 2026", items: [
+            String(localized: "A new icon: four ring segments around a dot."),
+            String(localized: "Clearer text throughout the app."),
+            String(localized: "Steps say where they come from: \"Counted from your strap\" when Kern counted them itself."),
+        ]),
         Release(version: "1.1.6", date: "December 2026", items: [
             String(localized: "Sent reports can be deleted: tap the bin next to one in Send a report and it is removed from your phone and from the developer's server."),
             String(localized: "The sky on Home is drawn more lightly, which should make scrolling smoother on older iPhones."),

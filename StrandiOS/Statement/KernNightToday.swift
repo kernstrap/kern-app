@@ -25,6 +25,9 @@ struct KernNightTopBar: View {
         // LOCAL PATCH 247: the battery left, a big ‹ TODAY › switcher in the middle, the alarm and Settings right;
         // the page's name, except Home's, on a line of its own below.
         VStack(alignment: .leading, spacing: 4) {
+            // LOCAL PATCH (Kern 1.1.8): the example data's pill above the bar, on every page that has this bar. As an
+            // inset on the tab view or the tab's stack it lay over the bar: these pages do not move for an inset.
+            KernExampleInset().padding(.leading, back == nil ? -14 : -6).padding(.trailing, -8)
             ZStack {
                 HStack(spacing: 0) {
                     if let back {
@@ -1590,6 +1593,11 @@ struct KernSyncLine: View {
         let at = last.map { "synced \(Statement.clock($0))" }
         // LOCAL PATCH (Kern 1.1.3): a running offload says so, and "Up to date" means the last 10 minutes, not
         // 30.
+        // LOCAL PATCH (Kern 1.1.9): a strap that answered the last history requests with nothing says so, instead
+        // of "Syncing" for as long as it stays silent.
+        if live.connected, live.historySyncExperimental, live.syncChunksThisSession == 0 {
+            return State(title: "Strap not answering", detail: at, color: Statement.heart)
+        }
         if live.backfilling || live.historyPendingSync, live.connected {
             return State(title: "Syncing", detail: at, color: Statement.energy)
         }

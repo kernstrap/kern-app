@@ -159,7 +159,7 @@ extension GeminiClient: ToolCallingClient, StreamingToolClient {
         return (text, calls)
     }
 
-    // MARK: - Pure wire building (no network: unit-tested)
+    // MARK: - Pure wire building (no network — unit-tested)
 
     /// Chat turns in Gemini's shape. Roles are `user` / `model`; there is no `assistant`.
     static func contents(from messages: [(role: ChatMessage.Role, content: String)]) -> [[String: Any]] {

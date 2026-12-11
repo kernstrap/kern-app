@@ -1,4 +1,3 @@
-#if DEBUG
 import Foundation
 import StrandAnalytics
 import StrandImport
@@ -57,7 +56,9 @@ enum AppleDemoSeeder {
 
     /// True when the process was launched asking for the demo seed (Xcode scheme arg or `simctl
     /// launch … --demo-seed`).
-    static var requested: Bool { CommandLine.arguments.contains("--demo-seed") }
+    // LOCAL PATCH (Kern 1.1.8): also when the wearer chose "Look around with example data" (`KernExample`), so the
+    // seeder is in Release builds now, no longer DEBUG only.
+    static var requested: Bool { CommandLine.arguments.contains("--demo-seed") || KernExample.active }
 
     /// Seed only if requested AND the store is empty. Safe to call on every launch.
     static func seedIfRequested(into store: WhoopStore) async {
@@ -1320,4 +1321,3 @@ private extension Double {
     func clamped(_ lo: Double, _ hi: Double) -> Double { Swift.min(Swift.max(self, lo), hi) }
     func atLeast(_ lo: Double) -> Double { Swift.max(self, lo) }
 }
-#endif

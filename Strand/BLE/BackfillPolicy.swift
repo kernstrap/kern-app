@@ -111,8 +111,16 @@ enum BackfillPolicy {
     /// two-readouts-disagree shape. `.foreground` and `.manual` are never deferred by it either.
     static func quietDeferReason(trigger: BackfillTrigger, minuteOfDay: Int,
                                  startMin: Int, endMin: Int, powerSavingActive: Bool,
-                                 allDayTrickle: Bool = false) -> QuietDeferReason? {
+                                 allDayTrickle: Bool = false,
+                                 sinceLastOffload: TimeInterval? = nil) -> QuietDeferReason? {
         guard trigger == .strap || trigger == .connect || trigger == .autoContinue else { return nil }
+        // LOCAL PATCH (Kern 1.1.9): the trickle's 15-minute tick rides whichever wake arrives. The `.periodic`
+        // timer only fires while the app is awake, and iOS suspends it between strap reconnects, so a whole
+        // night could pass without a sync although the strap reconnected every 20 minutes. A
+        // strap event or reconnect that comes 15 minutes or more after the last offload is that tick and
+        // runs; `.autoContinue` keeps deferring, so the backlog still drains one pass per tick.
+        // `sinceLastOffload == nil` (the caller did not say) keeps the old behaviour.
+        if trigger != .autoContinue, let since = sinceLastOffload, since >= periodicFloorSeconds { return nil }
         if allDayTrickle {
             return ContinuousHrvSchedule.windowContains(minuteOfDay, startMin: startMin, endMin: endMin)
                 ? .quietHours : .lowPowerSync
@@ -124,9 +132,10 @@ enum BackfillPolicy {
 
     static func deferForQuietHours(trigger: BackfillTrigger, minuteOfDay: Int,
                                    startMin: Int, endMin: Int, powerSavingActive: Bool,
-                                   allDayTrickle: Bool = false) -> Bool {
+                                   allDayTrickle: Bool = false,
+                                   sinceLastOffload: TimeInterval? = nil) -> Bool {
         quietDeferReason(trigger: trigger, minuteOfDay: minuteOfDay, startMin: startMin,
                          endMin: endMin, powerSavingActive: powerSavingActive,
-                         allDayTrickle: allDayTrickle) != nil
+                         allDayTrickle: allDayTrickle, sinceLastOffload: sinceLastOffload) != nil
     }
 }

@@ -393,7 +393,7 @@ struct BackupSyncView: View {
     private func backupNow() {
         busy = true
         Task {
-            defer { busy = false }   // any exit, incl. cancellation: see chooseFolder
+            defer { busy = false }   // any exit, incl. cancellation — see chooseFolder
             let ok = await FolderBackup.backupNow(checkpoint: { await model.repo.checkpointForBackup() })
             await MainActor.run {
                 lastMs = FolderBackup.lastBackupMs
@@ -421,7 +421,7 @@ struct BackupSyncView: View {
         pendingRestore = nil
         busy = true
         Task {
-            defer { busy = false }   // any exit, incl. cancellation: see chooseFolder
+            defer { busy = false }   // any exit, incl. cancellation — see chooseFolder
             // The restore is synchronous file I/O; run it off the main actor so the UI stays responsive
             // for a large store, then report on the main actor.
             let result = await Task.detached(priority: .userInitiated) {

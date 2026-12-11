@@ -635,7 +635,7 @@ struct StressView: View {
         return date.formatted(.dateTime.hour())
     }
 
-    // MARK: 1 · Hero: the liquid stress-level vessel.
+    // MARK: 1 · Hero — the liquid stress-level vessel.
     //
     // The 0–3 stress score reads as the signature liquid gauge: a LiquidVessel that fills to score/3
     // and is tinted by the live band (calm blue → steady green → tense amber), with the count-up value +
@@ -1054,9 +1054,9 @@ enum StressRamp {
     /// the gauge gradient below.
     /// Under the new design the accent is the Forge rust, which reads as alarm, so the bands take the
     /// app's own meaning colours instead: Charge green for calm, amber in between, red for high.
-    static var calm: Color { NoopVisualStyle.skin == .forge ? StrandPalette.chargeColor : StrandPalette.accent }      // #60A0E0: calm WHOOP blue
-    static var steady: Color { NoopVisualStyle.skin == .forge ? StrandPalette.metricAmber : StrandPalette.statusPositive } // #03E095: balanced WHOOP green
-    static var tense: Color { NoopVisualStyle.skin == .forge ? StrandPalette.statusCritical : StrandPalette.statusWarning }  // #F0A020: high WHOOP amber
+    static var calm: Color { NoopVisualStyle.skin == .forge ? StrandPalette.chargeColor : StrandPalette.accent }      // #60A0E0 — calm WHOOP blue
+    static var steady: Color { NoopVisualStyle.skin == .forge ? StrandPalette.metricAmber : StrandPalette.statusPositive } // #03E095 — balanced WHOOP green
+    static var tense: Color { NoopVisualStyle.skin == .forge ? StrandPalette.statusCritical : StrandPalette.statusWarning }  // #F0A020 — high WHOOP amber
 
     /// The 3-stop gauge ramp, evenly spaced (blue → green → amber).
     static var stops: [Gradient.Stop] {

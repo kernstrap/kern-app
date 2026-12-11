@@ -3994,7 +3994,7 @@ private struct SettingsPageContent: View, Equatable {
                     .fixedSize(horizontal: false, vertical: true)
 
                 #if os(iOS)
-                // MARK: LOCAL PATCH 274: quiet Health observers: iOS only, the HealthKit bridge is
+                // MARK: LOCAL PATCH 274: quiet Health observers — iOS only, the HealthKit bridge is
                 //       iOS-only. Off by default. Re-arms the observers live on the flip.
                 Divider().overlay(StrandPalette.hairline)
 
